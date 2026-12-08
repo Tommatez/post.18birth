@@ -35,6 +35,16 @@
     <div class="hlist noprint" id="pub"></div>
 
     <div class="noprint">
+      <h2 style="margin:2rem 0 .6rem">🖼 Fotos, videos y collages</h2>
+      <div class="box">
+        <p class="hint">Tocá las que quieras borrar y después "Eliminar seleccionadas". Se borran de la galería para todos.</p>
+        <div class="row" style="margin-bottom:.7rem"><button class="btn ghost small" id="m-all" type="button">Seleccionar todas</button><button class="btn ghost small" id="m-none" type="button">Ninguna</button><button class="btn small" id="m-del" type="button" disabled style="background:#7a1f2b">🗑 Eliminar seleccionadas (0)</button></div>
+        <div class="mgrid" id="mgrid"></div>
+        <button class="btn ghost small" id="m-more" type="button" style="margin-top:.7rem;width:100%" hidden>Ver más</button>
+      </div>
+    </div>
+    
+    <div class="noprint">
       <h2 style="margin:2rem 0 .6rem">📦 Bajar todo</h2>
       <div class="box">
         <p class="hint">El ZIP incluye las fotos (ya achicadas, ~1600 px) y los collages. Los videos se bajan uno por uno desde la lista de abajo. Con muchas fotos puede tardar un rato: no cierres la pestaña.</p>
@@ -59,8 +69,8 @@ Store.onHost(h => {
   $('#login').hidden = h; $('#panel').hidden = !h; offs.forEach(f => f()); offs = [];
   if (!h) return;
   $('#who').textContent = Store.email;
-  offs.push(Store.onValue('fotos', v => { fotos = v || {}; stats(); vids(); }));
-  offs.push(Store.onValue('collages', v => { collages = v || {}; stats(); }));
+  offs.push(Store.onValue('fotos', v => { fotos = v || {}; stats(); vids(); mgrid();}));
+  offs.push(Store.onValue('collages', v => { collages = v || {}; stats(); mgrid();}));
   offs.push(Store.onValue('msgs_pub', v => { pub = v || {}; stats(); renderPub(); }));
   offs.push(Store.onValue('msgs_priv', v => { priv = v || {}; stats(); renderPriv(); }, () => toast('No se pueden leer los privados. ¿Pegaste las reglas nuevas en Firebase?')));
 });
@@ -95,6 +105,26 @@ function vids() {
   $('#vids').innerHTML = v.length ? v.map(p => `<div class="hitem"><div class="meta" style="margin:0"><b style="color:var(--star)">${esc(p.author || '')}</b><span>${esc(fmtTime(tsOf(p)))}</span>${p.dur ? `<span>${p.dur}s</span>` : ''}<a class="ibtn" href="${esc(p.type === 'video' ? cl(p.url, 'fl_attachment') : p.url)}" target="_blank" rel="noopener">${p.type === 'video' ? '⬇ Descargar' : '↗ Abrir link'}</a></div></div>`).join('') : '<p class="muted" style="font-size:.85rem">Todavía no hay videos.</p>';
 }
 
+/* Administrar fotos: seleccionar y eliminar */
+const msel = new Set(); let mshown = 60;
+const mitems = () => [...Object.entries(fotos).map(([id, p]) => ({ k: 'fotos/' + id, p })), ...Object.entries(collages).map(([id, p]) => ({ k: 'collages/' + id, p }))].filter(x => x.p && x.p.url).sort((a, b) => tsOf(b.p) - tsOf(a.p));
+function mUpd() { const n = msel.size; $('#m-del').disabled = !n; $('#m-del').textContent = '🗑 Eliminar seleccionadas (' + n + ')'; }
+function mgrid() {
+  const all = mitems(); [...msel].forEach(k => { if (!all.some(x => x.k === k)) msel.delete(k); });
+  $('#mgrid').innerHTML = all.length ? all.slice(0, mshown).map(({ k, p }) => `<button type="button" class="mi ${msel.has(k) ? 'on' : ''}" data-k="${esc(k)}" title="${esc(p.author || '')}"><img loading="lazy" src="${esc(thumbOf(p))}" alt=""><span class="mk">${k.startsWith('collages') ? '🎨' : isVideo(p) ? '▶' : ''}</span><span class="ck">✓</span></button>`).join('') : '<p class="muted" style="font-size:.85rem">Todavía no hay nada.</p>';
+  $('#m-more').hidden = all.length <= mshown; mUpd();
+}
+$('#mgrid').onclick = e => { const b = e.target.closest('.mi'); if (!b) return; const k = b.dataset.k; msel.has(k) ? msel.delete(k) : msel.add(k); b.classList.toggle('on'); mUpd(); };
+$('#m-all').onclick = () => { mitems().forEach(x => msel.add(x.k)); mgrid(); };
+$('#m-none').onclick = () => { msel.clear(); mgrid(); };
+$('#m-more').onclick = () => { mshown += 60; mgrid(); };
+$('#m-del').onclick = async () => {
+  const n = msel.size; if (!n || !confirm('¿Eliminar ' + n + ' elemento(s) de la galería? No se puede deshacer.')) return;
+  $('#m-del').disabled = true; let ok = 0, fail = 0;
+  for (const k of [...msel]) { try { await Store.remove(k); msel.delete(k); ok++; } catch (e) { fail++; } }
+  toast(ok + ' eliminadas' + (fail ? ' · ' + fail + ' fallaron' : '')); mgrid();
+};
+  
 /* ZIP de fotos y collages */
 let zipping = false;
 $('#zip').onclick = async () => {
