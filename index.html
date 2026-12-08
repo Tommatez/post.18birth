@@ -23,9 +23,10 @@
 
 <section class="block fade-in" id="video-sec" style="padding-top:2rem">
   <span class="section-tag">¿Quien soy?</span>
-  <h2 class="section-title">Para todos ustedes</h2>
+  <h2 class="section-title">Un pequeño recordatorio para mi mismo</h2>
   <div class="section-line"></div>
-  <div class="videobox"><div class="frame" id="vframe"></div><div class="vcap" id="vt"></div></div>
+  <div class="vwrap"><div class="vcar" id="vcar"></div><button class="vnav vprev" id="vprev" type="button" aria-label="Anterior" hidden>‹</button><button class="vnav vnext" id="vnext" type="button" aria-label="Siguiente" hidden>›</button></div>
+  <div class="vdots" id="vdots"></div>
 </section>
 
 <section class="block fade-in" id="juegos">
@@ -61,11 +62,30 @@ initPage('index.html');
 $('#fecha').textContent = 'Tomas · ' + CFG.evento.fecha;
 
 // Video
-const V = CFG.video, f = $('#vframe');
-if (V.youtube) f.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(V.youtube)}?rel=0" title="${esc(V.titulo)}" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-else if (V.file) f.innerHTML = `<video controls playsinline preload="metadata" src="${esc(V.file)}"></video>`;
-else f.innerHTML = '<div class="empty"><div style="font-size:2.2rem">🎬</div><div>El video se sube muy pronto</div></div>';
-$('#vt').textContent = V.titulo || '';
+// Videos (carrusel horizontal)
+const VL = (CFG.videos && CFG.videos.length ? CFG.videos : [CFG.video]).filter(v => v && (v.youtube || v.drive || v.file));
+const car = $('#vcar');
+if (!VL.length) car.innerHTML = '<div class="vslide"><div class="frame"><div class="empty"><div style="font-size:2.2rem">🎬</div><div>El video se sube muy pronto</div></div></div></div>';
+else car.innerHTML = VL.map((v, i) => `<div class="vslide"><div class="frame">${v.youtube
+  ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.youtube)}?rel=0" title="${esc(v.titulo || '')}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`
+  : v.drive
+  ? `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.drive)}/preview" title="${esc(v.titulo || '')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>`
+  : `<video controls playsinline preload="${i ? 'none' : 'metadata'}" src="${esc(v.file)}"></video>`}</div><div class="vcap">${esc(v.titulo || '')}</div></div>`).join('');
+if (VL.length > 1) {
+  const slides = [...car.children]; let cur = 0;
+  $('#vdots').innerHTML = slides.map((_, i) => `<i data-i="${i}"></i>`).join('');
+  const go = i => car.scrollTo({ left: slides[Math.max(0, Math.min(slides.length - 1, i))].offsetLeft - car.offsetLeft, behavior: 'smooth' });
+  const upd = () => {
+    cur = Math.round(car.scrollLeft / (slides[0].offsetWidth + 16));
+    [...$('#vdots').children].forEach((d, i) => d.classList.toggle('on', i === cur));
+    $('#vprev').hidden = cur <= 0; $('#vnext').hidden = cur >= slides.length - 1;
+    car.querySelectorAll('video').forEach((v, i) => { if (i !== cur) v.pause(); });
+  };
+  car.addEventListener('scroll', () => { clearTimeout(upd.t); upd.t = setTimeout(upd, 80); });
+  $('#vprev').onclick = () => go(cur - 1); $('#vnext').onclick = () => go(cur + 1);
+  $('#vdots').onclick = e => { if (e.target.dataset.i) go(+e.target.dataset.i); };
+  upd();
+}
 
 // Regalos
 const G = CFG.regalos;
