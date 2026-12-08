@@ -17,7 +17,7 @@ window.CFG = {
   // 🎬 TU VIDEO. Usá UNA de las dos opciones (la otra dejala vacía):
   //   youtube: pegá solo el ID del video (lo que va después de "v=" o "youtu.be/"), subilo como "No listado"
   //   file:    link directo a un .mp4 (por ejemplo, de Cloudinary)
-  video: { titulo: "Un mensaje de Tomas", youtube: "", file: "" },
+  video: { titulo: "Un mensaje de Tomas", youtube: "https://youtu.be/rD0gl0GahGA", file: "" },
 
   // 🎁 Regalos (opcional). Si dejás "alias" vacío, la sección no aparece.
   regalos: {
