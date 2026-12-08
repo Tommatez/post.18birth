@@ -272,3 +272,11 @@ input[type=color]{width:100%;height:34px;border:1px solid var(--line);background
   .book{columns:2;column-gap:.6cm}
   .page{box-shadow:none;border:1px solid #bbb;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* Panel: administrar fotos */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:.35rem}
+.mi{position:relative;padding:0;aspect-ratio:1;border:2px solid transparent;background:var(--void4);cursor:pointer;overflow:hidden}
+.mi img{width:100%;height:100%;object-fit:cover;display:block}
+.mi .mk{position:absolute;left:4px;top:2px;font-size:.9rem;text-shadow:0 0 4px #000}
+.mi .ck{display:none;position:absolute;inset:0;background:rgba(180,40,60,.55);color:#fff;font-size:1.8rem;align-items:center;justify-content:center}
+.mi.on{border-color:#d33b52}.mi.on .ck{display:flex}
