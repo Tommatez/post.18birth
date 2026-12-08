@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#04060F">
+<title>Libro de mensajes — 18 de Tomas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500&family=Metamorphous&family=New+Rocker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <span class="tag">Para Tomas</span>
+  <h1>Libro de mensajes</h1>
+  <p class="sub noprint">Si no llegaste a escribir en el libro de firmas de la fiesta, dejá acá tu dedicatoria. Vos elegís si la lee todo el mundo o solo Tomas, y si va con tu nombre o anónima.</p>
+  <div class="line noprint"></div>
+
+  <form class="box narrow noprint" id="form" style="margin:0 auto" autocomplete="off">
+    <div><span class="lbl">¿Quién lo puede leer?</span>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="vis" value="pub" checked><b>📖 Todos</b><small>Aparece en el libro, visible para quien entre.</small></label>
+        <label class="opt"><input type="radio" name="vis" value="priv"><b>🔒 Solo Tomas</b><small>Privado. Nadie más lo ve, ni en esta página.</small></label>
+      </div></div>
+    <div><span class="lbl">¿Cómo firmás?</span>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="sig" value="named" checked><b>🙂 Con mi nombre</b><small>Se ve quién lo escribió.</small></label>
+        <label class="opt"><input type="radio" name="sig" value="anon"><b>🕶 Anónimo</b><small>No se guarda tu nombre.</small></label>
+      </div></div>
+    <div id="namewrap"><label class="lbl" for="name">Tu nombre</label><input class="field" id="name" maxlength="40" placeholder="Ej: Juan"></div>
+    <div><label class="lbl" for="text">Tu mensaje</label><textarea class="field" id="text" maxlength="1000" placeholder="Escribile algo a Tomas..." required></textarea>
+      <div class="row between" style="margin-top:.3rem"><span class="muted" id="hint" style="font-size:.75rem"></span><span class="muted" id="cnt" style="font-size:.75rem">0 / 1000</span></div></div>
+    <div class="row" style="gap:1.2rem" id="deco"><div><span class="lbl">Color de la hoja</span><div class="sw" id="colors"></div></div>
+      <div><span class="lbl">Sello</span><div class="chips" id="seals"></div></div></div>
+    <button class="btn" id="send" type="submit">Enviar ✍️</button>
+  </form>
+
+  <section id="minesec" class="noprint" style="margin-top:2rem" hidden>
+    <div class="narrow"><h2 style="font-size:1.2rem;margin-bottom:.6rem">Lo que enviaste desde este celu</h2><div class="hlist" id="mine"></div></div>
+  </section>
+
+  <div class="row between noprint" style="margin-top:2.2rem">
+    <p class="count"><b id="n">0</b> mensajes en el libro</p>
+    <div class="row"><a class="btn ghost small" id="hostlink" href="anfitrion.html" hidden>🔑 Panel de Tomas</a><button class="btn ghost small" id="print" type="button">🖨 Imprimir / guardar PDF</button></div>
+  </div>
+  <div class="book" id="book"></div>
+</main>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="common.js"></script>
+<script>
+initPage('libro.html');
+const PAPERS = ['#F2E4B8', '#F6D9D9', '#D9E8F6', '#DDEFD6', '#E6DAF5'], SEALS = ['🌕', '🎭', '💀', '✨', '❤️', '🥂'];
+let color = PAPERS[0], seal = SEALS[0], entries = {}, myUid = null;
+$('#name').value = myName();
+PAPERS.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'Color ' + (i + 1)); if (!i) b.className = 'on'; b.onclick = () => { color = c; $$('#colors button').forEach(x => x.classList.toggle('on', x === b)); }; $('#colors').appendChild(b); });
+SEALS.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (i ? '' : ' on'); b.textContent = s; b.setAttribute('aria-label', 'Sello ' + s); b.onclick = () => { seal = s; $$('#seals .chip').forEach(x => x.classList.toggle('on', x === b)); }; $('#seals').appendChild(b); });
+$('#text').addEventListener('input', () => { $('#cnt').textContent = $('#text').value.length + ' / 1000'; });
+const val = n => $(`input[name=${n}]:checked`).value;
+function sync() {
+  const priv = val('vis') === 'priv', anon = val('sig') === 'anon';
+  $('#namewrap').hidden = anon; $('#deco').hidden = priv;
+  $('#hint').textContent = priv ? (anon ? 'Solo Tomas lo lee y no sabe quién fue.' : 'Solo Tomas lo lee, con tu nombre.') : (anon ? 'Se publica como "Anónimo".' : 'Se publica con tu nombre.');
+}
+$$('input[name=vis],input[name=sig]').forEach(i => i.addEventListener('change', sync)); sync();
+
+Store.ready.then(() => { myUid = Store.uid; render(); });
+Store.onHost(h => { $('#hostlink').hidden = !h; render(); });
+Store.onValue('msgs_pub', v => { entries = v || {}; render(); }, () => toast('No se pueden leer los mensajes. Revisá las reglas de Firebase.'));
+
+function render() {
+  const rows = Object.entries(entries).filter(([, e]) => e && typeof e.text === 'string').map(([id, e]) => ({ id, ...e })).sort((a, b) => tsOf(b) - tsOf(a));
+  $('#n').textContent = rows.length;
+  $('#book').innerHTML = rows.length ? rows.map(e => {
+    const can = (e.uid && e.uid === myUid) || Store.isHost;
+    return `<article class="page" style="--paper:${esc(PAPERS.includes(e.color) ? e.color : PAPERS[0])}"><span class="seal" aria-hidden="true">${esc(e.seal || '🌕')}</span><div class="txt">${esc(e.text)}</div><div class="by">— ${e.anon || !e.name ? 'Anónimo' : esc(e.name)}</div><div class="when">${esc(fmtTime(tsOf(e)))}</div>${can ? `<button class="del noprint" data-del="${e.id}">Eliminar</button>` : ''}</article>`;
+  }).join('') : '<div class="emptybox noprint" style="column-span:all">Todavía nadie escribió. ¡Sé el primero!</div>';
+  const mine = mineLoad();
+  $('#minesec').hidden = !mine.length;
+  $('#mine').innerHTML = mine.map(m => `<div class="hitem ${m.priv ? 'priv' : ''}"><div class="t">${esc(m.text)}</div><div class="meta"><span class="pill ${m.priv ? 'p' : 'o'}">${m.priv ? '🔒 privado' : '📖 público'}</span><span class="pill a">${m.anon ? 'anónimo' : esc(m.name)}</span><span>${esc(fmtTime(m.ts))}</span></div></div>`).join('');
+}
+$('#form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const priv = val('vis') === 'priv', anon = val('sig') === 'anon';
+  const name = $('#name').value.trim(), text = $('#text').value.trim();
+  if ((!anon && !name) || text.length < 2) { toast('Completá ' + (anon ? 'el mensaje' : 'tu nombre y el mensaje') + ' 📝'); return; }
+  const wait = 15000 - (Date.now() - (+lsGet('post18_lastsign') || 0));
+  if (wait > 0) { toast(`Esperá ${Math.ceil(wait / 1000)} segundos para enviar otro`); return; }
+  $('#send').disabled = true;
+  try {
+    await Store.ready;
+    const rec = { name: anon ? '' : name, anon, text, uid: Store.uid };
+    if (!priv) { rec.color = color; rec.seal = seal; }
+    await Store.push(priv ? 'msgs_priv' : 'msgs_pub', rec);
+    if (!anon) saveName(name);
+    lsSet('post18_lastsign', String(Date.now()));
+    mineAdd({ text, priv, anon, name, ts: Date.now() });
+    $('#text').value = ''; $('#cnt').textContent = '0 / 1000'; render();
+    toast(priv ? '¡Enviado! Solo Tomas lo va a leer 🔒' : '¡Listo, ya está en el libro! 🎉');
+  } catch (e) { console.error(e); toast('No se pudo enviar. Probá de nuevo.'); }
+  $('#send').disabled = false;
+});
+$('#book').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; if (!confirm('¿Eliminar este mensaje?')) return; Store.remove('msgs_pub/' + b.dataset.del).then(() => toast('Eliminado')).catch(() => toast('No se pudo eliminar')); });
+$('#print').onclick = () => window.print();
+</script>
+</body>
+</html>

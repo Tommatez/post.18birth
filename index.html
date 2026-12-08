@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#04060F">
+<title>🎭 Gracias por venir — 18 de Tomas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500&family=Metamorphous&family=New+Rocker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="home">
+
+<div id="hero">
+  <div class="hero-18" aria-hidden="true">18</div>
+  <div class="hero-mask" aria-label="Calavera"><img src="skull.png" alt="Calavera de carnero" width="1100" height="749"></div>
+  <p class="hero-subtitle">La noche ya pasó</p>
+  <h1 class="hero-name">Gracias por venir</h1>
+  <p class="hero-subtitle" style="font-size:.75rem;letter-spacing:.5em;margin-top:.5rem" id="fecha"></p>
+  <div class="hero-divider"></div>
+  <a href="#juegos" class="scroll-hint">Entrá ↓</a>
+</div>
+
+<section class="block fade-in" id="video-sec" style="padding-top:2rem">
+  <span class="section-tag">Un mensaje</span>
+  <h2 class="section-title">Para todos ustedes</h2>
+  <div class="section-line"></div>
+  <div class="videobox"><div class="frame" id="vframe"></div><div class="vcap" id="vt"></div></div>
+</section>
+
+<section class="block fade-in" id="juegos">
+  <span class="section-tag">Después de la fiesta</span>
+  <h2 class="section-title">Lo que quedó de la noche</h2>
+  <div class="section-line"></div>
+  <div class="cards">
+    <a class="juego-card" href="fotos.html"><span class="juego-emoji">📷</span><span class="juego-title">Fotos y videos</span><span class="juego-text">Subí lo que te falta, votá tus favoritas y descargá.</span><span class="juego-btn" id="n-fotos">Ver galería →</span></a>
+    <a class="juego-card" href="collage.html"><span class="juego-emoji">🧩</span><span class="juego-title">Editor de collage</span><span class="juego-text">Mové, rotá, inclinás, sumá texto y stickers. Descargalo o publicalo.</span><span class="juego-btn" id="n-col">Crear →</span></a>
+    <a class="juego-card" href="libro.html"><span class="juego-emoji">📖</span><span class="juego-title">Libro de mensajes</span><span class="juego-text">Dejá tu dedicatoria: pública o privada, con tu nombre o anónima.</span><span class="juego-btn" id="n-libro">Escribir →</span></a>
+    <a class="juego-card" href="tarot.html"><span class="juego-emoji">🔮</span><span class="juego-title">Tarot argentino</span><span class="juego-text">Mezclá el mazo y mirá qué te depara el destino.</span><span class="juego-btn">Sacar una carta →</span></a>
+  </div>
+</section>
+
+<section class="block fade-in" id="regalos" hidden>
+  <span class="section-tag">Opcional</span>
+  <h2 class="section-title" id="g-titulo"></h2>
+  <div class="section-line"></div>
+  <div class="gift">
+    <p id="g-texto"></p>
+    <button class="alias" id="g-alias" type="button" title="Copiar alias">💳 <span id="g-alias-t"></span> <small>copiar</small></button>
+    <div><a class="btn-primary" id="g-link" href="#" target="_blank" rel="noopener" hidden>Abrir Mercado Pago</a></div>
+  </div>
+</section>
+
+<footer><div class="fm">🎭</div><p>Con mucho cariño, para <b style="color:var(--star);font-weight:400">cada uno de ustedes</b> — 18 años</p></footer>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="common.js"></script>
+<script>
+initPage('index.html');
+$('#fecha').textContent = 'Tomas · ' + CFG.evento.fecha;
+
+// Video
+const V = CFG.video, f = $('#vframe');
+if (V.youtube) f.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(V.youtube)}?rel=0" title="${esc(V.titulo)}" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+else if (V.file) f.innerHTML = `<video controls playsinline preload="metadata" src="${esc(V.file)}"></video>`;
+else f.innerHTML = '<div class="empty"><div style="font-size:2.2rem">🎬</div><div>El video se sube muy pronto</div></div>';
+$('#vt').textContent = V.titulo || '';
+
+// Regalos
+const G = CFG.regalos;
+if (G && G.alias) {
+  $('#regalos').hidden = false; $('#g-titulo').textContent = G.titulo || 'Regalos'; $('#g-texto').textContent = G.texto || ''; $('#g-alias-t').textContent = G.alias;
+  if (G.link) { const a = $('#g-link'); a.href = G.link; a.hidden = false; }
+  $('#g-alias').onclick = async () => { try { await navigator.clipboard.writeText(G.alias); toast('Alias copiado ✓'); } catch (e) { toast('Alias: ' + G.alias); } };
+}
+
+// Contadores en vivo
+const count = o => o ? Object.keys(o).length : 0;
+Store.onValue('fotos', v => { const n = count(v); if (n) $('#n-fotos').textContent = n + (n === 1 ? ' archivo →' : ' archivos →'); });
+Store.onValue('msgs_pub', v => { const n = count(v); if (n) $('#n-libro').textContent = n + (n === 1 ? ' mensaje →' : ' mensajes →'); });
+Store.onValue('collages', v => { const n = count(v); if (n) $('#n-col').textContent = n + (n === 1 ? ' collage →' : ' collages →'); });
+</script>
+</body>
+</html>

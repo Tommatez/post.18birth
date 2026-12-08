@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04060F">
+<title>Panel de Tomas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500&family=Metamorphous&family=New+Rocker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <span class="tag">Solo para vos</span>
+  <h1>Panel de Tomas</h1>
+  <p class="sub noprint">Acá leés los mensajes privados, borrás lo que quieras y te bajás todas las fotos. Entrás con tu cuenta de Google.</p>
+  <div class="line noprint"></div>
+
+  <div id="login" class="box narrow noprint" style="text-align:center">
+    <p class="muted" id="loginmsg">Iniciá sesión con <b id="hmail"></b></p>
+    <div class="row center"><button class="btn" id="go" type="button">Entrar con Google</button></div>
+    <p class="hint" id="err"></p>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="row between noprint"><p class="count">Sesión: <b style="font-size:.9rem" id="who"></b></p><button class="btn ghost small" id="out" type="button">Salir</button></div>
+    <div class="stat noprint"><div><b id="s-fotos">0</b><span>Fotos</span></div><div><b id="s-vid">0</b><span>Videos</span></div><div><b id="s-col">0</b><span>Collages</span></div><div><b id="s-pub">0</b><span>Mensajes públicos</span></div><div><b id="s-priv">0</b><span>Mensajes privados</span></div></div>
+
+    <h2 style="margin:1.6rem 0 .6rem">🔒 Mensajes privados</h2>
+    <div class="row noprint" style="margin-bottom:.8rem"><button class="btn ghost small" id="txt">⬇ Descargar todos (.txt)</button><button class="btn ghost small" id="print">🖨 Imprimir / PDF</button></div>
+    <div class="hlist" id="priv"></div>
+
+    <h2 style="margin:2rem 0 .6rem" class="noprint">📖 Mensajes públicos (moderación)</h2>
+    <div class="hlist noprint" id="pub"></div>
+
+    <div class="noprint">
+      <h2 style="margin:2rem 0 .6rem">📦 Bajar todo</h2>
+      <div class="box">
+        <p class="hint">El ZIP incluye las fotos (ya achicadas, ~1600 px) y los collages. Los videos se bajan uno por uno desde la lista de abajo. Con muchas fotos puede tardar un rato: no cierres la pestaña.</p>
+        <div class="row"><button class="btn small" id="zip">⬇ Descargar ZIP de fotos y collages</button><span class="muted" id="zipst" style="font-size:.8rem"></span></div>
+        <div class="bar" id="zbar"><i id="zfill"></i></div>
+        <h3 style="font-family:'New Rocker',system-ui;font-weight:400;color:var(--star);margin-top:.6rem">🎥 Videos</h3>
+        <div class="hlist" id="vids"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="common.js"></script>
+<script>
+initPage('');
+$('#hmail').textContent = CFG.hostEmail;
+let fotos = {}, collages = {}, pub = {}, priv = {}, offs = [];
+const nameOf = e => e.anon || !e.name ? 'Anónimo' : e.name;
+Store.onHost(h => {
+  $('#login').hidden = h; $('#panel').hidden = !h; offs.forEach(f => f()); offs = [];
+  if (!h) return;
+  $('#who').textContent = Store.email;
+  offs.push(Store.onValue('fotos', v => { fotos = v || {}; stats(); vids(); }));
+  offs.push(Store.onValue('collages', v => { collages = v || {}; stats(); }));
+  offs.push(Store.onValue('msgs_pub', v => { pub = v || {}; stats(); renderPub(); }));
+  offs.push(Store.onValue('msgs_priv', v => { priv = v || {}; stats(); renderPriv(); }, () => toast('No se pueden leer los privados. ¿Pegaste las reglas nuevas en Firebase?')));
+});
+$('#go').onclick = async () => {
+  $('#err').textContent = '';
+  try { const m = await Store.login(); if (m && m.toLowerCase() !== CFG.hostEmail.toLowerCase()) { $('#err').textContent = 'Ese mail (' + m + ') no es el del anfitrión.'; await Store.logout(); } }
+  catch (e) { $('#err').textContent = 'No se pudo iniciar sesión: ' + (e.message || e) + (/unauthorized-domain/.test(e && e.code || '') ? ' → agregá este dominio en Firebase > Authentication > Settings > Authorized domains.' : ''); }
+};
+$('#out').onclick = () => Store.logout();
+Store.ready.then(() => { if (Store.demo) $('#loginmsg').innerHTML = 'Modo demostración: el botón entra como anfitrión de prueba.'; });
+
+function stats() {
+  const f = Object.values(fotos); $('#s-fotos').textContent = f.filter(p => !isVideo(p)).length; $('#s-vid').textContent = f.filter(isVideo).length;
+  $('#s-col').textContent = Object.keys(collages).length; $('#s-pub').textContent = Object.keys(pub).length; $('#s-priv').textContent = Object.keys(priv).length;
+}
+const rows = o => Object.entries(o).filter(([, e]) => e && typeof e.text === 'string').map(([id, e]) => ({ id, ...e })).sort((a, b) => tsOf(b) - tsOf(a));
+function item(e, kind) {
+  return `<div class="hitem ${kind === 'priv' ? 'priv' : ''}"><div class="t">${esc(e.text)}</div><div class="meta"><b style="color:var(--star)">${esc(nameOf(e))}</b><span class="pill ${e.anon ? 'a' : 'o'}">${e.anon ? 'anónimo' : 'con nombre'}</span><span>${esc(fmtTime(tsOf(e)))}</span><button class="ibtn danger noprint" data-del="${kind}/${e.id}">Eliminar</button></div></div>`;
+}
+function renderPriv() { const r = rows(priv); $('#priv').innerHTML = r.length ? r.map(e => item(e, 'priv')).join('') : '<div class="emptybox">Todavía no hay mensajes privados.</div>'; }
+function renderPub() { const r = rows(pub); $('#pub').innerHTML = r.length ? r.map(e => item(e, 'pub')).join('') : '<div class="emptybox">Todavía no hay mensajes públicos.</div>'; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; if (!confirm('¿Eliminar este mensaje?')) return; const [k, id] = b.dataset.del.split('/'); Store.remove('msgs_' + k + '/' + id).then(() => toast('Eliminado')).catch(() => toast('No se pudo eliminar')); });
+$('#print').onclick = () => window.print();
+$('#txt').onclick = () => {
+  const all = [...rows(priv).map(e => ({ ...e, k: 'PRIVADO' })), ...rows(pub).map(e => ({ ...e, k: 'PÚBLICO' }))].sort((a, b) => tsOf(a) - tsOf(b));
+  const t = all.map(e => `[${e.k}] ${nameOf(e)} — ${fmtTime(tsOf(e))}\n${e.text}\n`).join('\n----------------------------------------\n\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t || 'Sin mensajes'], { type: 'text/plain;charset=utf-8' })); a.download = 'mensajes-18-tomas.txt'; document.body.appendChild(a); a.click(); a.remove();
+};
+
+function vids() {
+  const v = Object.entries(fotos).filter(([, p]) => isVideo(p)).map(([id, p]) => ({ id, ...p })).sort((a, b) => tsOf(b) - tsOf(a));
+  $('#vids').innerHTML = v.length ? v.map(p => `<div class="hitem"><div class="meta" style="margin:0"><b style="color:var(--star)">${esc(p.author || '')}</b><span>${esc(fmtTime(tsOf(p)))}</span>${p.dur ? `<span>${p.dur}s</span>` : ''}<a class="ibtn" href="${esc(p.type === 'video' ? cl(p.url, 'fl_attachment') : p.url)}" target="_blank" rel="noopener">${p.type === 'video' ? '⬇ Descargar' : '↗ Abrir link'}</a></div></div>`).join('') : '<p class="muted" style="font-size:.85rem">Todavía no hay videos.</p>';
+}
+
+/* ZIP de fotos y collages */
+let zipping = false;
+$('#zip').onclick = async () => {
+  if (zipping) return;
+  const items = [...Object.entries(fotos).filter(([, p]) => !isVideo(p)).map(([id, p]) => ({ id, p, dir: 'fotos' })), ...Object.entries(collages).map(([id, p]) => ({ id, p, dir: 'collages' }))];
+  if (!items.length) { toast('No hay fotos para bajar'); return; }
+  zipping = true; $('#zip').disabled = true; $('#zbar').style.display = 'block';
+  try {
+    if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('no cargó jszip')); document.head.appendChild(s); });
+    const zip = new JSZip(); let done = 0, fail = 0;
+    for (let i = 0; i < items.length; i += 4) {
+      await Promise.all(items.slice(i, i + 4).map(async ({ id, p, dir }) => {
+        try { const r = await fetch(p.url); if (!r.ok) throw 0; const b = await r.blob(); const ext = (b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg'); zip.file(`${dir}/${(p.author || 'sin-nombre').replace(/[^\w\- ]/g, '').trim() || 'sin-nombre'}_${id}.${ext}`, b); } catch (e) { fail++; }
+        done++; $('#zfill').style.width = (done / items.length * 100) + '%'; $('#zipst').textContent = `${done} / ${items.length}`;
+      }));
+    }
+    $('#zipst').textContent = 'Armando el ZIP…';
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, m => { $('#zfill').style.width = m.percent + '%'; });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fotos-18-tomas.zip'; document.body.appendChild(a); a.click(); a.remove();
+    $('#zipst').textContent = `✓ Listo (${mb(blob.size)})${fail ? ' · ' + fail + ' no se pudieron bajar' : ''}`;
+  } catch (e) { console.error(e); toast('Falló el ZIP: ' + (e.message || e)); $('#zipst').textContent = ''; }
+  zipping = false; $('#zip').disabled = false; setTimeout(() => { $('#zbar').style.display = 'none'; $('#zfill').style.width = '0'; }, 2500);
+};
+</script>
+</body>
+</html>

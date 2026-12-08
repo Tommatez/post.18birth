@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#04060F">
+<title>Fotos y videos — 18 de Tomas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500&family=Metamorphous&family=New+Rocker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <span class="tag">La noche en imágenes</span>
+  <h1>Fotos y videos</h1>
+  <p class="sub">Subí lo que te falte (podés elegir muchos a la vez), votá tus favoritos y descargá lo que quieras. Con las fotos podés armar un collage.</p>
+  <div class="line"></div>
+
+  <section class="box narrow" aria-label="Subir">
+    <div><label class="lbl" for="name">Tu nombre (aparece en lo que subas)</label><input class="field" id="name" maxlength="30" placeholder="Ej: Juan" autocomplete="given-name"></div>
+    <label class="drop" id="drop"><input type="file" id="files" accept="image/*,video/*" multiple>
+      <div style="font-size:2rem">📷 🎥</div>
+      <p class="muted"><b style="color:var(--star)">Tocá o arrastrá</b> tus fotos y videos acá<br><span style="font-size:.8rem">Podés elegir muchos. Las fotos se achican solas; videos de hasta <span id="maxv"></span> MB.</span></p></label>
+    <div class="queue" id="queue"></div>
+    <p class="muted" id="status" style="text-align:center;min-height:1.3em;font-size:.85rem"></p>
+    <details class="noprint"><summary class="muted" style="cursor:pointer;font-size:.8rem">¿Tu video pesa más? Pegá un link de YouTube o Drive</summary>
+      <div class="row" style="margin-top:.6rem;flex-wrap:nowrap"><input class="field" id="link" placeholder="https://..." inputmode="url"><button class="btn ghost small" id="addlink" type="button">Agregar</button></div>
+      <p class="hint" style="margin-top:.4rem">En Drive/YouTube dejalo compartido con "cualquiera que tenga el link".</p>
+    </details>
+  </section>
+
+  <div class="row between" style="margin:1.8rem 0 .8rem">
+    <div class="chips" id="tabs"><button class="chip on" data-t="all">Todo</button><button class="chip" data-t="image">Fotos</button><button class="chip" data-t="video">Videos</button><button class="chip" data-t="collages">Collages</button></div>
+    <div class="chips" id="sorts"><button class="chip on" data-s="new">Recientes</button><button class="chip" data-s="votes">Más votadas</button><button class="chip" data-s="mine">Las mías</button></div>
+  </div>
+  <div class="row between" style="margin-bottom:1rem"><p class="count" id="count"></p><select class="field" id="who" style="width:auto;min-width:170px;padding:.45rem .7rem;font-size:.85rem"><option value="">Todos los autores</option></select></div>
+  <div class="grid" id="grid"><div class="emptybox" style="column-span:all">Cargando...</div></div>
+  <button class="btn ghost more" id="more" hidden>Ver más</button>
+</main>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Ampliada">
+  <button class="x" id="lbx" aria-label="Cerrar">✕</button>
+  <button class="nv prev" id="lbp" aria-label="Anterior">‹</button>
+  <button class="nv next" id="lbn" aria-label="Siguiente">›</button>
+  <div id="lbmedia"></div>
+  <div class="cap" id="lbcap"></div>
+  <div class="row center">
+    <button class="btn ghost small" id="lbdl">⬇ Descargar</button>
+    <a class="btn ghost small" id="lbcol" href="#">🧩 Usar en collage</a>
+    <button class="btn ghost small danger" id="lbdel" hidden>Eliminar</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="common.js"></script>
+<script>
+initPage('fotos.html');
+const PAGE = 48;
+let pend = 0, tab = 'all', sort = 'new', who = '', shown = PAGE, data = { fotos: {}, collages: {} }, list = [], cur = -1, myUid = null;
+const myVotes = (() => { try { return JSON.parse(lsGet('myVotes') || '{}'); } catch (e) { return {}; } })();
+$('#name').value = myName(); $('#maxv').textContent = CFG.maxVideoMB;
+Store.ready.then(() => { myUid = Store.uid; schedule(); });
+Store.onHost(() => schedule());
+['fotos', 'collages'].forEach(k => Store.onValue(k, v => { data[k] = v || {}; schedule(); }, () => toast('No se pueden leer las fotos. Revisá las reglas de Firebase.')));
+function schedule() { if (pend) return; pend = setTimeout(() => { pend = 0; render(); }, 120); }
+
+/* ----- Subida en paralelo con cola ----- */
+const Q = [];           // {id,file,state,prog,msg}
+let running = 0, qid = 0;
+function qRender() {
+  $('#queue').innerHTML = Q.slice(-60).map(q => `<div class="qi ${q.state === 'ok' ? 'ok' : q.state === 'err' ? 'err' : ''}" data-q="${q.id}">
+    <div class="ph0">${q.file.type.startsWith('video/') ? '🎥' : '📷'}</div>
+    <div style="min-width:0"><div class="nm">${esc(q.file.name)}</div><i><b style="width:${Math.round(q.prog * 100)}%"></b></i></div>
+    <div class="st">${q.state === 'wait' ? 'En espera' : q.state === 'prep' ? 'Preparando…' : q.state === 'up' ? Math.round(q.prog * 100) + '%' : q.state === 'ok' ? '✓' : esc(q.msg || 'Falló')}${q.state === 'err' ? ` <button class="ibtn" data-retry="${q.id}">↻</button>` : ''}</div></div>`).join('');
+  const ok = Q.filter(q => q.state === 'ok').length, err = Q.filter(q => q.state === 'err').length, left = Q.filter(q => q.state === 'wait' || q.state === 'prep' || q.state === 'up').length;
+  $('#status').textContent = !Q.length ? '' : left ? `Subiendo… ${ok} listas, ${left} en curso${err ? ', ' + err + ' con error' : ''}. No cierres la página.` : `✓ ${ok} subidas${err ? ' · ' + err + ' con error (tocá ↻ para reintentar)' : ''}`;
+}
+async function work(q) {
+  const name = $('#name').value.trim();
+  for (let tr = 0; tr < 3; tr++) {
+    try {
+      q.state = 'prep'; q.prog = 0; qRender();
+      let f = q.file; const vid = f.type.startsWith('video/');
+      if (vid && f.size > CFG.maxVideoMB * 1048576) throw new Error(`pesa ${mb(f.size)} (máx ${CFG.maxVideoMB} MB). Usá el link de abajo`);
+      if (!vid) f = await shrink(f);
+      q.state = 'up'; qRender();
+      let lastDraw = 0;
+      const r = await uploadFile(f, 'fiesta18', p => { q.prog = p; if (Date.now() - lastDraw > 250) { lastDraw = Date.now(); qRender(); } });
+      const rec = { url: r.url, author: name, votes: 0, uid: Store.uid, type: r.type };
+      if (r.thumb) rec.thumb = r.thumb; if (r.dur) rec.dur = r.dur;
+      await Store.push('fotos', rec);
+      q.state = 'ok'; q.prog = 1; return;
+    } catch (e) {
+      console.error(e); q.msg = e.message || String(e);
+      if (/pesa|no es una imagen/.test(q.msg)) break;       // no tiene sentido reintentar
+      await sleep(1200 * (tr + 1));
+    }
+  }
+  q.state = 'err';
+}
+async function pump() {
+  keepAwake(true);
+  while (running < CFG.maxParalelo) {
+    const q = Q.find(x => x.state === 'wait'); if (!q) break;
+    running++; q.state = 'prep';
+    work(q).finally(() => { running--; qRender(); if (Q.some(x => x.state === 'wait')) pump(); else if (!running) { keepAwake(false); toast('Listo, terminó la subida 🎉'); } });
+  }
+  qRender();
+}
+function addFiles(files) {
+  const name = $('#name').value.trim();
+  if (!name) { toast('Primero escribí tu nombre 📝'); $('#name').focus(); return; }
+  saveName(name);
+  const ok = files.filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
+  if (!ok.length) { toast('Elegí fotos o videos'); return; }
+  ok.forEach(f => Q.push({ id: ++qid, file: f, state: 'wait', prog: 0 }));
+  pump();
+}
+$('#files').addEventListener('change', e => { const f = Array.from(e.target.files); e.target.value = ''; addFiles(f); });
+const drop = $('#drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(Array.from(e.dataTransfer.files)); });
+$('#queue').addEventListener('click', e => { const b = e.target.closest('[data-retry]'); if (!b) return; const q = Q.find(x => x.id == b.dataset.retry); if (q) { q.state = 'wait'; pump(); } });
+addEventListener('beforeunload', e => { if (Q.some(x => x.state === 'wait' || x.state === 'prep' || x.state === 'up')) { e.preventDefault(); e.returnValue = ''; } });
+$('#addlink').onclick = async () => {
+  const name = $('#name').value.trim(), u = $('#link').value.trim();
+  if (!name) { toast('Primero escribí tu nombre 📝'); return; }
+  if (!/^https:\/\//i.test(u)) { toast('Pegá un link que empiece con https://'); return; }
+  try { await Store.push('fotos', { url: u, author: name, votes: 0, uid: Store.uid, type: 'link' }); saveName(name); $('#link').value = ''; toast('Link agregado 🎉'); } catch (e) { toast('No se pudo agregar'); }
+};
+
+/* ----- Galería (de a 48, para que ande bien con cientos) ----- */
+function render() {
+  const src = tab === 'collages' ? data.collages : data.fotos;
+  let rows = Object.entries(src || {}).map(([id, p]) => ({ id, ...p }));
+  if (tab === 'image') rows = rows.filter(p => !isVideo(p)); else if (tab === 'video') rows = rows.filter(isVideo);
+  const authors = [...new Set(rows.map(p => (p.author || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const sel = $('#who'); if (sel.options.length - 1 !== authors.length) { sel.innerHTML = '<option value="">Todos los autores</option>' + authors.map(a => `<option>${esc(a)}</option>`).join(''); sel.value = authors.includes(who) ? who : ''; }
+  const total = rows.length;
+  if (who) rows = rows.filter(p => (p.author || '').trim() === who);
+  if (sort === 'mine') rows = rows.filter(p => p.uid && p.uid === myUid);
+  rows.sort((a, b) => sort === 'votes' ? (b.votes || 0) - (a.votes || 0) || tsOf(b) - tsOf(a) : tsOf(b) - tsOf(a));
+  list = rows;
+  $('#count').innerHTML = `<b>${rows.length}</b> ${rows.length !== total ? 'de ' + total + ' ' : ''}${tab === 'collages' ? 'collages' : tab === 'video' ? 'videos' : tab === 'image' ? 'fotos' : 'archivos'}`;
+  const g = $('#grid');
+  if (!rows.length) { g.innerHTML = `<div class="emptybox" style="column-span:all">${sort === 'mine' ? 'Todavía no subiste nada con este celular.' : tab === 'collages' ? 'Todavía no hay collages. ¡Armá el primero!' : 'Todavía no hay nada.<br>¡Sé el primero en subir!'}</div>`; $('#more').hidden = true; return; }
+  const topId = tab !== 'collages' ? [...Object.entries(data.fotos)].sort((a, b) => (b[1].votes || 0) - (a[1].votes || 0))[0] : null;
+  const vis = rows.slice(0, shown);
+  g.innerHTML = vis.map((p, i) => {
+    const top = topId && topId[0] === p.id && (p.votes || 0) > 0, v = isVideo(p);
+    return `<div class="ph">${top ? '<span class="badge-top">★ Top</span>' : ''}${v ? '<span class="badge-vid">▶ video</span><span class="play">▶</span>' : ''}<img class="main" data-i="${i}" src="${esc(thumbOf(p))}" alt="${v ? 'Video' : 'Foto'} de ${esc(p.author)}" loading="lazy" decoding="async" onerror="this.style.minHeight='140px'">
+      <div class="meta"><span class="who">${v ? '🎥' : '📷'} ${esc(p.author || '')}</span>${tab !== 'collages' ? `<button class="vote ${myVotes[p.id] ? 'on' : ''}" data-v="${p.id}" aria-label="Votar">❤️ <span>${p.votes || 0}</span></button>` : ''}</div></div>`;
+  }).join('');
+  $('#more').hidden = rows.length <= shown; $('#more').textContent = `Ver más (${rows.length - shown})`;
+}
+$('#more').onclick = () => { shown += PAGE; render(); };
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting && !$('#more').hidden) { shown += PAGE; render(); } }, { rootMargin: '600px' }).observe($('#more'));
+$('#grid').addEventListener('click', e => {
+  const v = e.target.closest('[data-v]'); if (v) { vote(v.dataset.v); return; }
+  const im = e.target.closest('img[data-i]'); if (im) openLb(+im.dataset.i);
+});
+function vote(id) {
+  const was = !!myVotes[id];
+  if (was) delete myVotes[id]; else myVotes[id] = true;
+  lsSet('myVotes', JSON.stringify(myVotes));
+  Store.vote(id, was ? -1 : 1).catch(() => toast('No se pudo votar'));
+  toast(was ? 'Voto quitado' : '¡Voto registrado! ❤️');
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; who = ''; shown = PAGE; $$('#tabs .chip').forEach(c => c.classList.toggle('on', c === b)); $('#who').innerHTML = '<option value="">Todos los autores</option>'; render(); });
+$('#sorts').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; sort = b.dataset.s; shown = PAGE; $$('#sorts .chip').forEach(c => c.classList.toggle('on', c === b)); render(); });
+$('#who').onchange = e => { who = e.target.value; shown = PAGE; render(); };
+
+/* ----- Ampliada ----- */
+function openLb(i) {
+  cur = (i + list.length) % list.length; const p = list[cur], v = isVideo(p);
+  const m = $('#lbmedia');
+  if (p.type === 'video') m.innerHTML = `<video controls autoplay playsinline src="${esc(videoSrc(p))}" poster="${esc(thumbOf(p))}"></video>`;
+  else if (p.type === 'link') m.innerHTML = `<img src="${esc(thumbOf(p))}" alt="" onerror="this.style.display='none'"><p class="muted" style="text-align:center;margin-top:.6rem"><a class="btn small" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Abrir el video</a></p>`;
+  else m.innerHTML = `<img src="${esc(bigOf(p))}" alt="">`;
+  $('#lbcap').innerHTML = `<b>${esc(p.author || '')}</b>${tab !== 'collages' ? ` · ${p.votes || 0} voto${(p.votes || 0) !== 1 ? 's' : ''}` : ''} · ${cur + 1}/${list.length}`;
+  $('#lbcol').style.display = (tab !== 'collages' && !v) ? '' : 'none'; $('#lbcol').href = 'collage.html?add=' + encodeURIComponent(p.id);
+  $('#lbdl').style.display = p.type === 'link' ? 'none' : '';
+  $('#lbdel').hidden = !((p.uid && p.uid === myUid) || Store.isHost);
+  $('#lb').classList.add('open'); document.body.style.overflow = 'hidden';
+}
+function closeLb() { $('#lb').classList.remove('open'); $('#lbmedia').innerHTML = ''; document.body.style.overflow = ''; }
+$('#lbx').onclick = closeLb; $('#lbp').onclick = () => openLb(cur - 1); $('#lbn').onclick = () => openLb(cur + 1);
+$('#lb').addEventListener('click', e => { if (e.target === $('#lb')) closeLb(); });
+addEventListener('keydown', e => { if (!$('#lb').classList.contains('open')) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') openLb(cur - 1); if (e.key === 'ArrowRight') openLb(cur + 1); });
+let tx = null; $('#lb').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+$('#lb').addEventListener('touchend', e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 70) openLb(cur + (dx < 0 ? 1 : -1)); }, { passive: true });
+$('#lbdl').onclick = () => { const p = list[cur]; downloadFile(p, tab === 'collages' ? 'collage-18-tomas.jpg' : isVideo(p) ? 'video-18-tomas.mp4' : 'foto-18-tomas.jpg'); };
+$('#lbdel').onclick = () => { const p = list[cur]; if (!confirm('¿Eliminar esto de la galería?')) return; Store.remove((tab === 'collages' ? 'collages/' : 'fotos/') + p.id).then(() => { toast('Eliminado'); closeLb(); }).catch(() => toast('No se pudo eliminar')); };
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+/* Los 22 arcanos mayores del Tarot Argentino y sus significados (textos de tu PDF). */
+window.TAROT = [
+  { n: '0', name: 'El Loco', t: 'El Loco nos invita a dejar salir esas ideas que creemos imposibles, a dar el paso ciego, liberar el alma. ¿Te animás?' },
+  { n: 'I', name: 'El Mago', t: 'Algo en lo que sos muy bueno y único va a ser tu salvación. Confiá en tu talento y poder de manejar los hilos de tu vida.' },
+  { n: 'II', name: 'La Sacerdotisa', t: 'Un secreto que debés guardar. Ese proyecto va a concretarse, pero pensá muy bien a quién contarlo. El éxito está en tu discreción.' },
+  { n: 'III', name: 'La Emperatriz', t: 'Fortuna, prosperidad y abundancia se aproximan. Es momento de florecer y empezar a recibir la recompensa de tus actos.' },
+  { n: 'IV', name: 'El Emperador', t: 'Momento importante para decidir. No tengas miedo de ponerte en primer lugar. Tus intereses también importan.' },
+  { n: 'V', name: 'El Hierofante', t: 'Serás testigo de una gran verdad. Recordá juzgar los hechos con frialdad y no con los sentimientos. Tu sabiduría te va a salvar de cometer una equivocación.' },
+  { n: 'VI', name: 'Los Enamorados', t: 'Relaciones que se solucionan, contratos que se cierran. Llega la felicidad y plenitud en proyectos sociales que venían estancados. Es momento de relajarse.' },
+  { n: 'VII', name: 'El Carro', t: 'Por fin se termina el estancamiento: el carro pasa a toda velocidad. No te olvides de armar bien las valijas para ese futuro que tanto esperaste. Es momento de moverse.' },
+  { n: 'VIII', name: 'La Justicia', t: 'Por fin el equilibrio que pediste. No tengas miedo si las cosas empiezan a tomar su propio lugar. Confiá en el proceso y convertite en el pie firme de la balanza.' },
+  { n: 'IX', name: 'El Ermitaño', t: 'Hora de tomarse un descanso. Pensar, analizar y debatir en la intimidad. La soledad es tu mejor compañía para tomar las mejores decisiones. En tu interior está la respuesta que estabas buscando.' },
+  { n: 'X', name: 'La Rueda de la Fortuna', t: 'Momento de dar vuelta la página. Estás dejando pasar lo que tanto esperaste por sostener lo que ya conocés. Animate a dejar que la rueda gire a tu favor y recibirás una sorpresa.' },
+  { n: 'XI', name: 'La Fuerza', t: 'Se termina ese período de letargo, tu alma está lista para reclamar su lugar en el mundo. No hay más tiempo para sentir lástima de vos mismo: lo que no te suma, que no te reste.' },
+  { n: 'XII', name: 'El Colgado', t: 'Dejá de pensar en eso que no pudiste solucionar. El Colgado te dice que necesitás bajar las ideas a tierra y concretar. Animate. ¿Qué te detiene?' },
+  { n: 'XIII', name: 'La Muerte', t: 'Es el final de una vida que no querías. Comienza un período de renacimiento: la experiencia te obliga a no cometer los mismos errores. Nada mejor que un borrón y cuenta nueva.' },
+  { n: 'XIV', name: 'La Templanza', t: '¿Sos de los que espera y nunca llega? Se terminó eso: tu recompensa por esperar dio sus frutos. Adquirís por lo que tanto luchaste, junto con la paz de tu alma.' },
+  { n: 'XV', name: 'El Diablo', t: 'La picardía va a salvarte de una mala jugada del destino. Tu astucia e intuición te están obligando a ver eso que necesitás para soltar las riendas y divertirte más, o simplemente no castigarte.' },
+  { n: 'XVI', name: 'La Torre', t: 'Todo se desmorona porque si no, ¿de qué forma podrías construir si lo que tenés ya no te convence? No tengas miedo y animate a liberarte de la carga. Aceptar es la forma más sabia de sacarse lo que nos duele.' },
+  { n: 'XVII', name: 'La Estrella', t: 'No pierdas la fe: las estrellas brillan y no lo hacen por nadie. Tu corazón está lleno de buenos deseos, tenés que saber que sos el único que puede cumplirlos. ¿Por dónde vas a empezar?' },
+  { n: 'XVIII', name: 'La Luna', t: 'Tu imaginación vino para hacerte saber que la magia vive en vos. No dejes que lo cotidiano te saque las ganas de volar un poco y ser feliz. No necesitás hacer mucho, permitite soñar.' },
+  { n: 'XIX', name: 'El Sol', t: 'El triunfo está asegurado, la plenitud no se negocia. Tu luz llegó al mundo para no dar ni un paso atrás. Agradecé cada día y recordá lo importante de tus acciones, incluso para la vida de otras personas.' },
+  { n: 'XX', name: 'El Juicio', t: 'Permitite perdonarte. Dejá de darle vueltas a eso que tanto te duele, no hay peor juicio que el propio. Con la misma fuerza, enfocate en reconocer tus virtudes. ¿Qué hiciste hoy para sentirte mejor?' },
+  { n: 'XXI', name: 'El Mundo', t: 'No hay una definición exacta más que reconocer que sos un crack. Venís haciendo todo bien. Date un respiro, pará frente al espejo y date ese abrazo. Sin duda vas por buen camino.' }
+];

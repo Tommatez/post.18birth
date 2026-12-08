@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#04060F">
+<title>Tarot argentino — 18 de Tomas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500&family=Metamorphous&family=New+Rocker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <span class="tag">El destino habla</span>
+  <h1>Tarot argentino</h1>
+  <p class="sub">Mezclá el mazo, concentrate en lo que quieras saber y elegí. Las cartas ya saben.</p>
+  <div class="line"></div>
+
+  <div class="tarot-modes" id="modes">
+    <button class="chip on" data-n="1">🃏 Una carta</button>
+    <button class="chip" data-n="3">🔮 Tres cartas (pasado · presente · futuro)</button>
+    <button class="chip" data-n="0">📜 Ver todas</button>
+  </div>
+
+  <section id="play">
+    <p class="sub" id="instr" style="margin-bottom:1rem"></p>
+    <div class="row center" style="margin-bottom:1.2rem"><button class="btn" id="shuffle" type="button">Mezclar 🔀</button></div>
+    <div class="deck" id="deck" aria-label="Mazo de cartas"></div>
+    <div class="spread" id="spread"></div>
+    <div class="row center" id="after" hidden>
+      <button class="btn ghost small" id="save" type="button">⬇ Guardar mi tirada</button>
+      <button class="btn ghost small" id="again" type="button">Volver a mezclar</button>
+    </div>
+  </section>
+
+  <section id="all" hidden>
+    <p class="sub" style="margin-bottom:1.4rem">Tocá una carta para leer su significado.</p>
+    <div class="tgrid" id="tgrid"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="mb"><button class="x" id="mx" aria-label="Cerrar">✕</button><img id="mimg" alt=""><div><span class="tag" style="text-align:left" id="mn"></span><h3 id="mt"></h3><p id="mp"></p></div></div>
+</div>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="common.js"></script>
+<script src="tarot-data.js"></script>
+<script>
+initPage('tarot.html');
+const N_CARDS = TAROT.length, POS3 = ['Pasado', 'Presente', 'Futuro'];
+const pad = i => String(i).padStart(2, '0');
+const rnd = n => { const a = new Uint32Array(1); (crypto || window.crypto).getRandomValues(a); return a[0] % n; };
+function shuffled() { const a = Array.from({ length: N_CARDS }, (_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+let mode = 1, order = shuffled(), picks = [], busy = false, cards = [];
+const deck = $('#deck');
+
+/* ----- Modos ----- */
+$('#modes').addEventListener('click', e => {
+  const b = e.target.closest('[data-n]'); if (!b) return; mode = +b.dataset.n;
+  $$('#modes .chip').forEach(c => c.classList.toggle('on', c === b));
+  $('#play').hidden = mode === 0; $('#all').hidden = mode !== 0;
+  if (mode) reset();
+});
+function setInstr() { $('#instr').textContent = picks.length >= mode ? '' : mode === 1 ? 'Tocá la carta que te llame la atención.' : `Elegí ${mode - picks.length} carta${mode - picks.length > 1 ? 's' : ''} más (${POS3[picks.length]}).`; }
+
+/* ----- Mazo en abanico ----- */
+function metrics() {
+  const W = deck.clientWidth || 360, rows = W < 640 ? 2 : 1;
+  const cw = Math.max(96, Math.min(150, W * (rows === 2 ? .27 : .15))), ch = cw * 4 / 3;
+  const per = Math.ceil(N_CARDS / rows), vstep = ch * .6;
+  return { W, rows, cw, ch, per, vstep, H: ch + (rows - 1) * vstep + 24 };
+}
+function build() {
+  deck.innerHTML = ''; cards = [];
+  for (let i = 0; i < N_CARDS; i++) {
+    const c = document.createElement('div'); c.className = 'tc'; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Carta ' + (i + 1)); c.tabIndex = 0;
+    c.innerHTML = '<div class="in"><div class="b"><img src="tarot/back.jpg" alt="" draggable="false"></div><div class="f"><img alt="" draggable="false"></div></div>';
+    c.onclick = () => pick(i); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(i); } };
+    deck.appendChild(c); cards.push(c);
+  }
+}
+function place(i, m, mode2) {
+  const c = cards[i], row = Math.floor(i / m.per), idx = i % m.per, cnt = row === m.rows - 1 ? N_CARDS - row * m.per : m.per;
+  const step = cnt > 1 ? Math.min(m.cw * .75, (m.W - m.cw - 8) / (cnt - 1)) : 0;
+  c.style.width = m.cw + 'px'; c.style.marginLeft = -m.cw / 2 + 'px'; c.style.zIndex = idx + row * 40;
+  let x = 0, y = 0, a = 0;
+  if (mode2 === 'stack') { x = (rnd(9) - 4); y = row * 0 + rnd(7) - 3; a = rnd(9) - 4; }
+  else if (mode2 === 'riffle') { x = (i % 2 ? 1 : -1) * (m.cw * .5 + rnd(20)); y = rnd(10); a = (i % 2 ? 1 : -1) * (6 + rnd(6)); }
+  else { x = (idx - (cnt - 1) / 2) * step; y = row * m.vstep + Math.abs(idx - (cnt - 1) / 2) * 1.2; a = (idx - (cnt - 1) / 2) * (m.rows === 1 ? 1.3 : .8); }
+  const lift = picks.includes(i) ? -22 : 0;
+  c.style.transform = `translate(${x}px,${y + lift}px) rotate(${a}deg)`;
+}
+function layout(kind) { const m = metrics(); deck.style.height = m.H + 'px'; cards.forEach((_, i) => place(i, m, kind)); }
+
+async function shuffle() {
+  if (busy) return; busy = true; reset(true);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('#shuffle').disabled = true;
+  if (!reduce) {
+    layout('stack'); await sleep(750);
+    for (let k = 0; k < 3; k++) { layout('riffle'); await sleep(260); layout('stack'); await sleep(260); }
+  }
+  order = shuffled(); layout('fan'); await sleep(reduce ? 0 : 700);
+  $('#shuffle').disabled = false; $('#shuffle').textContent = 'Mezclar otra vez 🔀'; busy = false; setInstr();
+}
+function reset(keepDeck) {
+  picks = []; $('#spread').innerHTML = ''; $('#after').hidden = true; deck.style.opacity = 1; deck.style.pointerEvents = '';
+  if (!keepDeck) { build(); layout('fan'); order = shuffled(); $('#shuffle').textContent = 'Mezclar 🔀'; }
+  else { cards.forEach(c => { c.classList.remove('pick', 'flip'); }); deck.hidden = false; }
+  deck.hidden = false; setInstr();
+}
+
+/* ----- Elegir ----- */
+function pick(i) {
+  if (busy || picks.includes(i) || picks.length >= mode) return;
+  picks.push(i); const m = metrics();
+  cards[i].classList.add('pick'); place(i, m, 'fan'); setInstr();
+  if (picks.length === mode) { busy = true; deck.style.pointerEvents = 'none'; setTimeout(reveal, 650); }
+}
+async function reveal() {
+  deck.style.opacity = 0; await sleep(450); deck.hidden = true;
+  const sp = $('#spread'); sp.innerHTML = '';
+  const chosen = picks.map(i => order[i]); window._chosen = chosen;
+  chosen.forEach((ci, k) => {
+    const T = TAROT[ci], d = document.createElement('div'); d.className = 'slot';
+    d.innerHTML = `<div class="tc2"><div class="in"><div class="b"><img src="tarot/back.jpg" alt=""></div><div class="f"><img src="tarot/${pad(ci)}.jpg" alt="${esc(T.name)}"></div></div></div>
+      <div class="pos">${mode === 3 ? POS3[k] : 'Tu carta'}</div><h3>${esc(T.n)} · ${esc(T.name)}</h3><p>${esc(T.t)}</p>`;
+    sp.appendChild(d);
+    setTimeout(() => $('.tc2', d).classList.add('flip'), 250 + k * 700);
+  });
+  await sleep(300 + chosen.length * 700); $('#after').hidden = false; busy = false;
+  sp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#shuffle').onclick = shuffle;
+$('#again').onclick = () => { reset(); shuffle(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+addEventListener('resize', () => { if (mode && !busy && deck.clientWidth) layout('fan'); });
+
+/* ----- Guardar la tirada como imagen ----- */
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('no se pudo cargar ' + src)); i.src = src; });
+function wrap(ctx, text, x, y, maxW, lh) { const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t; } ctx.fillText(line, x, y); return y + lh; }
+$('#save').onclick = async () => {
+  try {
+    const ch = window._chosen || []; if (!ch.length) return;
+    await Promise.all(['40px "New Rocker"', 'italic 600 30px "Cormorant Garamond"', '20px Jost'].map(f => document.fonts.load(f).catch(() => 0)));
+    const imgs = await Promise.all(ch.map(i => loadImg(`tarot/${pad(i)}.jpg`)));
+    const W = 1080, H = ch.length === 1 ? 1350 : 1650, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#04060F'); g.addColorStop(.55, '#111828'); g.addColorStop(1, '#3D1260'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#C4A882'; x.lineWidth = 3; x.strokeRect(28, 28, W - 56, H - 56);
+    x.textAlign = 'center'; x.fillStyle = '#C4A882'; x.font = '22px Jost, sans-serif'; x.fillText('T A R O T   A R G E N T I N O', W / 2, 95);
+    if (ch.length === 1) {
+      const T = TAROT[ch[0]]; x.save(); x.shadowColor = 'rgba(180,79,232,.6)'; x.shadowBlur = 40; x.drawImage(imgs[0], W / 2 - 240, 130, 480, 640); x.restore();
+      x.fillStyle = '#E8DCC8'; x.font = '52px "New Rocker", system-ui'; x.fillText(T.n + ' · ' + T.name, W / 2, 850);
+      x.fillStyle = '#E8DCC8'; x.font = 'italic 600 34px "Cormorant Garamond", serif'; wrapC(x, T.t, W / 2, 920, 820, 48);
+    } else {
+      const cw = 300, chh = 400, gap = 40, x0 = (W - (3 * cw + 2 * gap)) / 2;
+      ch.forEach((ci, k) => { const T = TAROT[ci], cx = x0 + k * (cw + gap); x.save(); x.shadowColor = 'rgba(180,79,232,.5)'; x.shadowBlur = 30; x.drawImage(imgs[k], cx, 140, cw, chh); x.restore(); x.fillStyle = '#B44FE8'; x.font = '20px Jost, sans-serif'; x.fillText(POS3[k].toUpperCase(), cx + cw / 2, 585); x.fillStyle = '#E8DCC8'; x.font = '30px "New Rocker", system-ui'; x.fillText(T.name, cx + cw / 2, 625); });
+      let y = 700; ch.forEach((ci, k) => { const T = TAROT[ci]; x.fillStyle = '#C4A882'; x.font = '24px "New Rocker", system-ui'; x.textAlign = 'left'; x.fillText(POS3[k] + ' · ' + T.name, 90, y); x.fillStyle = '#E8DCC8'; x.font = 'italic 600 27px "Cormorant Garamond", serif'; y = wrapL(x, T.t, 90, y + 38, 900, 36) + 28; x.textAlign = 'center'; });
+    }
+    x.fillStyle = '#7A6E60'; x.textAlign = 'center'; x.font = '20px Jost, sans-serif'; x.fillText(CFG.evento.firma, W / 2, H - 70);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png')); if (!blob) throw new Error('vacío');
+    const file = new File([blob], 'mi-tarot-18-tomas.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Mobi|Android/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: 'Mi tarot' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mi-tarot-18-tomas.png'; document.body.appendChild(a); a.click(); a.remove(); toast('Imagen guardada ✓');
+  } catch (e) { console.error(e); toast('No se pudo guardar la imagen. Probá desde la página publicada (no desde un archivo local).'); }
+};
+function wrapC(ctx, text, x, y, maxW, lh) { ctx.textAlign = 'center'; const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t; } ctx.fillText(line, x, y); return y + lh; }
+function wrapL(ctx, text, x, y, maxW, lh) { ctx.textAlign = 'left'; const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t; } ctx.fillText(line, x, y); return y + lh; }
+
+/* ----- Todas las cartas ----- */
+$('#tgrid').innerHTML = TAROT.map((t, i) => `<button data-i="${i}" aria-label="${esc(t.name)}"><img src="tarot/t/${pad(i)}.jpg" alt="${esc(t.name)}" loading="lazy"><span>${esc(t.n)} · ${esc(t.name)}</span></button>`).join('');
+$('#tgrid').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i, t = TAROT[i]; $('#mimg').src = `tarot/${pad(i)}.jpg`; $('#mn').textContent = 'Arcano ' + t.n; $('#mt').textContent = t.name; $('#mp').textContent = t.t; $('#modal').classList.add('open'); });
+$('#mx').onclick = () => $('#modal').classList.remove('open');
+$('#modal').addEventListener('click', e => { if (e.target === $('#modal')) $('#modal').classList.remove('open'); });
+addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').classList.remove('open'); });
+
+build(); layout('fan'); setInstr();
+</script>
+</body>
+</html>

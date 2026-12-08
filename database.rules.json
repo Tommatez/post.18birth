@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "fotos": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid || (auth != null && auth.token.email_verified === true && auth.token.email === 'tomasezequielcirulli@gmail.com'))",
+        ".validate": "newData.hasChildren(['url', 'author']) && newData.child('author').isString() && newData.child('author').val().length <= 40",
+        "votes": {
+          ".write": "auth != null",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    },
+    "collages": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid || (auth != null && auth.token.email_verified === true && auth.token.email === 'tomasezequielcirulli@gmail.com'))",
+        ".validate": "newData.hasChildren(['url', 'author'])"
+      }
+    },
+    "msgs_pub": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid || (auth != null && auth.token.email_verified === true && auth.token.email === 'tomasezequielcirulli@gmail.com'))",
+        ".validate": "newData.hasChildren(['text']) && newData.child('text').isString() && newData.child('text').val().length >= 2 && newData.child('text').val().length <= 1000 && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 40))"
+      }
+    },
+    "msgs_priv": {
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'tomasezequielcirulli@gmail.com'",
+      "$id": {
+        ".write": "auth != null && (!data.exists() || (auth != null && auth.token.email_verified === true && auth.token.email === 'tomasezequielcirulli@gmail.com'))",
+        ".validate": "newData.hasChildren(['text']) && newData.child('text').isString() && newData.child('text').val().length >= 2 && newData.child('text').val().length <= 1000 && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 40))"
+      }
+    }
+  }
+}

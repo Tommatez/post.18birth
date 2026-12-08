@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#04060F">
+<title>Editor de collage — 18 de Tomas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@600&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500&family=Metamorphous&family=New+Rocker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>.guide{position:absolute;background:#B44FE8;pointer-events:none;z-index:5;display:none}.guide.v{width:1px;top:0;bottom:0;left:50%}.guide.h{height:1px;left:0;right:0;top:50%}</style>
+</head>
+<body class="editor">
+<main>
+  <div class="row between" style="margin-bottom:.8rem">
+    <div><span class="tag" style="text-align:left">Armá tu recuerdo</span><h1 style="text-align:left;font-size:clamp(1.6rem,4vw,2.4rem);margin:0">Editor de collage</h1></div>
+    <div class="hint" style="max-width:420px">Agregá fotos, movelas, rotalas, inclinalas, recortalas, sumá texto y stickers. Con dos dedos podés agrandar y girar. Cuando termines, descargalo o publicalo en la galería.</div>
+  </div>
+
+  <div class="ed">
+    <!-- IZQUIERDA: herramientas -->
+    <aside class="panel left">
+      <div class="tabs" id="tabs">
+        <button class="chip on" data-p="fotos">📷 Fotos</button><button class="chip" data-p="plant">🧩 Diseños</button><button class="chip" data-p="fondo">🎨 Fondo</button><button class="chip" data-p="texto">🔤 Texto</button><button class="chip" data-p="stick">✨ Stickers</button>
+      </div>
+
+      <div id="p-fotos">
+        <div class="row"><label class="btn ghost small" style="cursor:pointer">📁 Subir desde mi celu<input type="file" id="up" accept="image/*" multiple hidden></label></div>
+        <div class="chips" id="pmode" style="margin:.6rem 0"><button class="chip on" data-m="add">Agregar al collage</button><button class="chip" data-m="bg">Usar de fondo</button></div>
+        <select class="field" id="pauth" style="padding:.45rem .7rem;font-size:.85rem;margin-bottom:.5rem"><option value="">Todos los autores</option></select>
+        <div class="pgrid" id="pgrid"><div class="hint" style="grid-column:1/-1">Cargando fotos…</div></div>
+        <button class="btn ghost small" id="pmore" style="margin-top:.5rem;width:100%" hidden>Ver más</button>
+      </div>
+
+      <div id="p-plant" hidden>
+        <p class="hint">Acomoda automáticamente las fotos que ya agregaste. Después podés mover y ajustar cada una.</p>
+        <div class="tpl" id="tpl"></div>
+        <div class="row" style="margin-top:.4rem"><button class="btn ghost small" id="reroll">🎲 Otra variante</button></div>
+        <div class="sec">Formato</div>
+        <select class="field" id="fmt" style="padding:.5rem .7rem;font-size:.9rem"><option value="4:5">Vertical 4:5 (1080×1350)</option><option value="1:1">Cuadrado (1080×1080)</option><option value="9:16">Historia 9:16 (1080×1920)</option><option value="16:9">Horizontal 16:9 (1920×1080)</option></select>
+        <div class="sec">Ajustes de todas las fotos</div>
+        <div id="gl"></div>
+      </div>
+
+      <div id="p-fondo" hidden>
+        <div class="sec">Colores</div><div class="swatches" id="sw"></div>
+        <div class="sec">Degradados</div><div class="swatches" id="gr"></div>
+        <div class="sec">Otros</div>
+        <div class="row"><button class="btn ghost small" id="bgstars">🌌 Estrellas</button><input type="color" id="bgcolor" value="#04060F" style="width:56px" aria-label="Color personalizado"></div>
+        <p class="hint">También podés usar una foto como fondo desde la pestaña Fotos → "Usar de fondo".</p>
+      </div>
+
+      <div id="p-texto" hidden>
+        <div class="sec">Agregar texto</div>
+        <input class="field" id="tin" placeholder="Escribí algo…" maxlength="80">
+        <select class="field" id="tfont" style="padding:.5rem .7rem;font-size:.9rem"></select>
+        <button class="btn small" id="tadd">Agregar texto</button>
+        <div class="sec">Frases rápidas</div>
+        <div class="chips" id="tpre"></div>
+        <p class="hint">Tocá dos veces un texto en el collage para escribir directo sobre él.</p>
+      </div>
+
+      <div id="p-stick" hidden>
+        <div class="sec">Emojis</div><div class="emo" id="emo"></div>
+        <div class="sec">Imágenes</div>
+        <div class="row"><button class="btn ghost small" id="stskull">💀 Calavera</button><button class="btn ghost small" id="stcard">🃏 Dorso de carta</button></div>
+        <div class="sec">Formas</div>
+        <div class="row"><button class="btn ghost small" data-shape="rect">▭ Rectángulo</button><button class="btn ghost small" data-shape="circle">◯ Círculo</button><button class="btn ghost small" data-shape="tri">△ Triángulo</button></div>
+      </div>
+    </aside>
+
+    <!-- CENTRO: lienzo -->
+    <section class="mid stagewrap">
+      <div class="toolbar">
+        <button class="ibtn" id="undo" title="Deshacer (Ctrl+Z)">↶ Deshacer</button><button class="ibtn" id="redo" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
+        <button class="ibtn" id="gotoprops" title="Ir a las propiedades">⚙ Propiedades</button>
+        <button class="ibtn danger" id="clear">🗑 Vaciar</button>
+      </div>
+      <div class="stage" id="stage"><canvas id="c"></canvas></div>
+      <div class="toolbar">
+        <button class="btn small" id="dl">⬇ Descargar PNG</button>
+        <button class="btn ghost small" id="dljpg">JPG liviano</button>
+        <button class="btn ghost small" id="share">📤 Compartir</button>
+        <button class="btn ghost small" id="pub">🖼 Publicar en la galería</button>
+      </div>
+      <p class="hint" id="sizeinfo" style="text-align:center"></p>
+    </section>
+
+    <!-- DERECHA: propiedades -->
+    <aside class="panel right" id="props">
+      <div id="noSel" class="hint">Tocá un elemento del collage para editarlo: moverlo, rotarlo (manija de arriba), agrandarlo (esquinas), inclinarlo, recortarlo, cambiarle los colores y mucho más.<br><br><b style="color:var(--star)">Atajos:</b> Supr borra · Ctrl+Z deshace · Ctrl+D duplica · flechas mueven.</div>
+      <div id="selUI" hidden style="display:grid;gap:.7rem">
+        <div class="row"><button class="ibtn" id="a-dup">⧉ Duplicar</button><button class="ibtn danger" id="a-del">🗑 Eliminar</button><button class="ibtn" id="a-fx">⇋ Voltear</button><button class="ibtn" id="a-fy">⇅ Voltear</button><button class="ibtn" id="a-lock">🔓 Bloquear</button></div>
+        <div class="sec">Capas</div>
+        <div class="row"><button class="ibtn" id="l-front">⤒ Al frente</button><button class="ibtn" id="l-up">↑ Subir</button><button class="ibtn" id="l-down">↓ Bajar</button><button class="ibtn" id="l-back">⤓ Al fondo</button></div>
+        <div class="sec">Transformar</div>
+        <div id="sl-tr"></div>
+        <div class="row"><button class="ibtn" id="r-m90">⟲ −90°</button><button class="ibtn" id="r-p90">⟳ +90°</button><button class="ibtn" id="r-0">Enderezar</button><button class="ibtn" id="ctr">⊕ Centrar</button></div>
+        <div id="imgUI"><div class="sec">Foto</div><div id="sl-img"></div>
+          <span class="lbl" style="margin-top:.5rem">Filtro</span><div class="chips" id="filt"></div></div>
+        <div id="txtUI"><div class="sec">Texto</div>
+          <textarea class="field" id="t-txt" style="min-height:70px"></textarea>
+          <select class="field" id="t-font" style="padding:.5rem .7rem;font-size:.9rem;margin-top:.4rem"></select>
+          <div class="chips" style="margin:.4rem 0"><button class="chip" id="t-b">B</button><button class="chip" id="t-i">I</button><button class="chip" data-al="left">⇤</button><button class="chip" data-al="center">↔</button><button class="chip" data-al="right">⇥</button></div>
+          <div id="sl-txt"></div></div>
+        <div class="sec">Color y borde</div>
+        <div class="rg" id="fillrow"><span>Color</span><input type="color" id="p-fill"><span></span></div>
+        <div class="rg"><span>Borde</span><input type="color" id="p-stroke" value="#ffffff"><span></span></div>
+        <div id="sl-bd"></div>
+        <div class="row"><button class="ibtn" id="p-shadow">Sombra</button></div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="vendor/fabric.min.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="common.js"></script>
+<script src="collage.js"></script>
+</body>
+</html>
