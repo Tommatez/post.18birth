@@ -148,15 +148,30 @@ function render() {
   if (!rows.length) { g.innerHTML = `<div class="emptybox" style="column-span:all">${sort === 'mine' ? 'Todavía no subiste nada con este celular.' : tab === 'collages' ? 'Todavía no hay collages. ¡Armá el primero!' : 'Todavía no hay nada.<br>¡Sé el primero en subir!'}</div>`; $('#more').hidden = true; return; }
   const topId = tab !== 'collages' ? [...Object.entries(data.fotos)].sort((a, b) => (b[1].votes || 0) - (a[1].votes || 0))[0] : null;
   const vis = rows.slice(0, shown);
-  g.innerHTML = vis.map((p, i) => {
+  // Reutiliza las tarjetas que ya existen (no recarga imágenes ni mueve el scroll)
+  const old = new Map([...g.querySelectorAll('.ph[data-id]')].map(n => [n.dataset.id, n]));
+  g.querySelectorAll('.emptybox').forEach(n => n.remove());
+  const nodes = vis.map((p, i) => {
     const top = topId && topId[0] === p.id && (p.votes || 0) > 0, v = isVideo(p);
-    return `<div class="ph">${top ? '<span class="badge-top">★ Top</span>' : ''}${v ? '<span class="badge-vid">▶ video</span><span class="play">▶</span>' : ''}<img class="main" data-i="${i}" src="${esc(thumbOf(p))}" alt="${v ? 'Video' : 'Foto'} de ${esc(p.author)}" loading="lazy" decoding="async" onerror="this.style.minHeight='140px'">
-      <div class="meta"><span class="who">${v ? '🎥' : '📷'} ${esc(p.author || '')}</span>${tab !== 'collages' ? `<button class="vote ${myVotes[p.id] ? 'on' : ''}" data-v="${p.id}" aria-label="Votar">❤️ <span>${p.votes || 0}</span></button>` : ''}</div></div>`;
-  }).join('');
+    let n = old.get(p.id);
+    if (!n) {
+      const t = document.createElement('template');
+      t.innerHTML = `<div class="ph" data-id="${esc(p.id)}"><span class="badge-top" hidden>★ Top</span>${v ? '<span class="badge-vid">▶ video</span><span class="play">▶</span>' : ''}<img class="main" src="${esc(thumbOf(p))}" alt="${v ? 'Video' : 'Foto'} de ${esc(p.author)}" loading="lazy" decoding="async">
+      <div class="meta"><span class="who">${v ? '🎥' : '📷'} ${esc(p.author || '')}</span>${tab !== 'collages' ? `<button class="vote" data-v="${esc(p.id)}" aria-label="Votar">❤️ <span></span></button>` : ''}</div></div>`;
+      n = t.content.firstElementChild;
+    }
+    n.querySelector('img.main').dataset.i = i;
+    const tp = n.querySelector('.badge-top'); if (tp) tp.hidden = !top;
+    const vb = n.querySelector('.vote'); if (vb) { vb.classList.toggle('on', !!myVotes[p.id]); vb.firstElementChild.textContent = p.votes || 0; }
+    return n;
+  });
+  const same = g.children.length === nodes.length && nodes.every((n, i) => g.children[i] === n);
+  if (!same) g.replaceChildren(...nodes);
   $('#more').hidden = rows.length <= shown; $('#more').textContent = `Ver más (${rows.length - shown})`;
 }
 $('#more').onclick = () => { shown += PAGE; render(); };
-if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting && !$('#more').hidden) { shown += PAGE; render(); } }, { rootMargin: '600px' }).observe($('#more'));
+let moreBusy = false;
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (es[0].isIntersecting && !$('#more').hidden && !moreBusy) { moreBusy = true; shown += PAGE; render(); setTimeout(() => { moreBusy = false; }, 500); } }, { rootMargin: '400px' }).observe($('#more'));
 $('#grid').addEventListener('click', e => {
   const v = e.target.closest('[data-v]'); if (v) { vote(v.dataset.v); return; }
   const im = e.target.closest('img[data-i]'); if (im) openLb(+im.dataset.i);
